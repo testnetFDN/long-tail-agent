@@ -201,20 +201,39 @@ PAGE = r"""<!doctype html>
   @media (max-width:1000px){ .cols{grid-template-columns:1fr} .cards{grid-template-columns:repeat(2,1fr)} }
   @media (max-width:860px){
     .shell{grid-template-columns:1fr}
-    aside.sidebar{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:14px 16px}
-    .brand{padding:0 10px 0 0}
-    .navbtn{width:auto}
-    .side-mini,.side-note,.navgroup{display:none}
-    .side-search{flex:1 1 100%;order:5;margin:8px 0 0}
+    aside.sidebar{position:sticky;top:0;z-index:60;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line)}
+    aside.sidebar.nav-open{box-shadow:0 18px 30px rgba(23,23,23,.14)}
+    .brand{padding:0}
+    aside.sidebar #menu-btn{display:inline-flex;align-items:center;gap:6px;margin-left:auto;background:#171717;color:#fff;border:0;border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+    aside.sidebar .navbtn,aside.sidebar .navgroup,aside.sidebar .side-search,aside.sidebar .side-mini,aside.sidebar .side-note{display:none}
+    aside.sidebar.nav-open .side-search{display:flex;flex:1 1 100%;margin:12px 0 2px}
+    aside.sidebar.nav-open .navgroup{display:block;flex:1 1 100%;padding:12px 6px 6px}
+    aside.sidebar.nav-open .navbtn{display:flex;width:100%;padding:13px 12px;border-radius:10px;animation:navdrop .18s ease both}
+    aside.sidebar.nav-open .side-mini{display:block;flex:1 1 100%;margin-top:10px}
+    @keyframes navdrop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+    .kbd{display:none}
+    main{padding:18px 14px 44px}
+    .toprow h1{font-size:27px}
     .two{grid-template-columns:1fr}
     .poolcards{grid-template-columns:1fr}
     .pricebox{margin-left:0;text-align:left;width:100%}
   }
   @media (max-width:560px){
     .stats{grid-template-columns:repeat(2,1fr)}
+    .gstats{grid-template-columns:repeat(2,1fr)}
+    .cards{grid-template-columns:1fr}
     .row{flex-direction:column}
     button.primary,button.ghost{width:100%}
-    main{padding:20px 16px 48px}
+    .cmdbar{flex-wrap:wrap;padding:10px}
+    .cmdbar input{flex:1 1 100%}
+    .cmdbar button.primary{flex:1 1 100%}
+    .toprow{flex-wrap:wrap}
+    .clock{text-align:left}
+    .trade-row{grid-template-columns:58px 54px 1fr auto;font-size:13px;gap:7px}
+    #trend-list table,#wl-body table{display:block;overflow-x:auto}
+    .token-name{font-size:24px}
+    .verdict .v-word{font-size:22px}
+    main{padding:16px 12px 44px}
     .gauge-wrap{grid-template-columns:1fr}
   }
   @media (prefers-reduced-motion: reduce){
@@ -247,12 +266,14 @@ PAGE = r"""<!doctype html>
   .viewlink{background:none;border:0;color:var(--accent);font:inherit;font-weight:700;cursor:pointer;padding:0}
   .viewlink:hover{text-decoration:underline}
   .pill.mut{background:var(--surface2);color:var(--muted)}
+  #menu-btn{display:none}
   .hchip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:var(--ink)}
   .hchip:hover{border-color:var(--accent);color:var(--accent)}
 </style></head><body>
 <div class="shell">
-  <aside class="sidebar">
+  <aside class="sidebar" id="sidebar">
     <div class="brand"><span class="mark">L</span>Long<span>Tail</span></div>
+    <button type="button" id="menu-btn" aria-expanded="false" aria-controls="sidebar">☰ Menu</button>
     <div class="side-search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg><input id="side-q" placeholder="Quick search…" autocomplete="off"><span class="kbd">Ctrl K</span></div>
     <div class="navgroup">Overview</div>
     <button class="navbtn active" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>Dashboard</button>
@@ -314,7 +335,7 @@ PAGE = r"""<!doctype html>
 
     <!-- ============ MARKET EXPLORER ============ -->
     <section class="view" id="view-market">
-      <p class="lede" style="margin-top:0">Top Solana-ecosystem coins by market cap from CoinGecko, with 7-day sparklines. Click any row to run full diligence on that token.</p>
+      <p class="lede" style="margin-top:0">Top Solana-ecosystem coins by market cap from CoinGecko, with 7-day sparklines. Click any row to open that coin's full profile.</p>
       <div class="panel">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
           <input id="market-q" placeholder="Filter by name or symbol…" style="flex:1 1 260px">
@@ -325,6 +346,13 @@ PAGE = r"""<!doctype html>
         <div id="market-body" style="margin-top:14px;overflow-x:auto"><p class="empty">Loading live market data…</p></div>
         <p class="empty" style="font-size:13px">Source: CoinGecko coins/markets (category: solana-ecosystem). Prices and changes are live at load time.</p>
       </div>
+    </section>
+
+    <!-- ============ COIN DETAIL ============ -->
+    <section class="view" id="view-coin">
+      <button class="ghost" id="coin-back" type="button" style="margin-bottom:14px;padding:8px 16px">← Back to Market explorer</button>
+      <div id="coin-status" role="status" style="color:var(--muted);margin-bottom:10px"></div>
+      <div id="coin-out"><p class="empty">Select a coin from Market explorer to see its full profile.</p></div>
     </section>
 
     <!-- ============ DUE DILIGENCE ============ -->
@@ -424,12 +452,19 @@ const VIEW_META = {
   scout: ['New pool scout', 'Fresh Solana pools screened against retained authorities.'],
   trending: ['Trending', 'What is moving on Solana right now, and why it matters.'],
   watchlist: ['Watchlist', 'Your tokens, repriced live every 15 seconds.'],
-  market: ['Market explorer', 'Top Solana-ecosystem coins by market cap — click one to analyze it.'],
+  market: ['Market explorer', 'Top Solana-ecosystem coins by market cap — click one for its full profile.'],
+  coin: ['Coin detail', 'Complete live profile for this coin — all data below from CoinGecko.'],
 };
 let currentView = 'dashboard';
 let currentResult = null, currentCgId = null, watchBase = null, watchTimer = null;
 document.querySelectorAll('.navbtn').forEach(b => b.addEventListener('click', () => showView(b.dataset.view)));
 function showView(v){
+  const sb = document.querySelector('aside.sidebar');
+  if (sb && sb.classList.contains('nav-open')) {
+    sb.classList.remove('nav-open');
+    const mb = $('menu-btn');
+    if (mb) { mb.setAttribute('aria-expanded', 'false'); mb.textContent = '☰ Menu'; }
+  }
   currentView = v;
   document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('active', s.id === 'view-' + v));
@@ -443,7 +478,7 @@ function showView(v){
   if (v === 'dashboard') renderDashWatch();
   if (v === 'watchlist') { renderWatchlist(); pollWatchlist(true); }
   if (v !== 'watchlist') pollWatchlist(false);
-  if (v !== 'diligence' && tradesTimer) { clearInterval(tradesTimer); tradesTimer = null; }
+  if (v !== 'diligence' && v !== 'coin' && tradesTimer) { clearInterval(tradesTimer); tradesTimer = null; }
   window.scrollTo({top: 0});
 }
 
@@ -492,16 +527,17 @@ function tradesHtml(trades){
   }).join('');
 }
 let tradesTimer = null;
-function wireCandles(r){
-  const box = $('candle-box');
+function wireCandles(r, root){
+  const scope = root || document;
+  const box = scope.querySelector('#candle-box');
   if (!box) return;
   let rows = r.ohlcv_hourly || [];
-  const detail = (row) => { const d = $('candle-detail'); if (!d || !row) return;
+  const detail = (row) => { const d = scope.querySelector('#candle-detail'); if (!d || !row) return;
     d.textContent = new Date(row[0]*1000).toISOString().slice(0,16).replace('T',' ') + ' UTC · Open ' + fmt(row[1]) + ' · High ' + fmt(row[2]) + ' · Low ' + fmt(row[3]) + ' · Close ' + fmt(row[4]) + ' · Volume ' + fmt(row[5]); };
   const bind = () => box.querySelectorAll('.cand').forEach(g => g.addEventListener('click', () => detail(rows[Number(g.dataset.i)])));
   bind();
-  document.querySelectorAll('.tfbtn').forEach(b => b.addEventListener('click', async () => {
-    document.querySelectorAll('.tfbtn').forEach(x => x.classList.remove('tfon'));
+  scope.querySelectorAll('.tfbtn').forEach(b => b.addEventListener('click', async () => {
+    scope.querySelectorAll('.tfbtn').forEach(x => x.classList.remove('tfon'));
     b.classList.add('tfon');
     box.innerHTML = '<p class="empty">Loading ' + b.dataset.tf + ' candles…</p>';
     try{
@@ -514,7 +550,7 @@ function wireCandles(r){
   }));
   if (tradesTimer) clearInterval(tradesTimer);
   const renderTrades = async () => {
-    const el = $('live-trades');
+    const el = scope.querySelector('#live-trades');
     if (!el || !r.chart_pool_address) return;
     try{
       const d = await (await fetch('/api/trades?pool=' + encodeURIComponent(r.chart_pool_address) + '&mint=' + encodeURIComponent(r.address || '') + '&t=' + Date.now())).json();
@@ -637,18 +673,38 @@ function wirePoolRows(root){
   }));
 }
 
-async function runPayload(payload){
+function poolsPanelHtml(r){
+  const pools = r.pools || [];
+  if (!pools.length) return '';
+  return '<section class="panel"><h2>Liquidity pools (top ' + pools.length + ')</h2><div style="overflow-x:auto"><table><thead><tr><th>Pool</th><th>Reserve</th><th>Volume 24h</th><th>24h change</th></tr></thead><tbody>' +
+    pools.map(p => '<tr><td><b>' + esc(p.name || '?') + '</b>' + (p.dex ? ' <span style="color:var(--muted)">· ' + esc(p.dex) + '</span>' : '') + '</td>' +
+      '<td>' + fmt(p.reserve_usd) + '</td><td>' + fmt(p.volume_24h_usd) + '</td>' +
+      '<td><span class="' + chgCls(p.price_change_24h_pct) + '">' + pct(p.price_change_24h_pct) + '</span></td></tr>').join('') +
+    '</tbody></table></div><p style="color:var(--muted);font-size:13px;margin:8px 0 0">Source: GeckoTerminal pools for this mint, deepest first</p></section>';
+}
+function marketContextHtml(r){
+  const rows = (typeof marketData !== 'undefined' ? marketData : []).filter(c => c.id !== r.coingecko_coin_id).slice(0, 5);
+  if (!rows.length) return '';
+  return '<section class="panel"><h2>Market context</h2><p style="color:var(--muted);font-size:13px;margin:0 0 8px">Largest Solana-ecosystem coins right now (CoinGecko) — click any to open its profile.</p>' +
+    rows.map(c => '<button type="button" class="rowlink" data-coin="' + esc(c.id || '') + '"><span><span class="nm">' + esc(c.name || '') + '</span> <span class="sub">' + esc(c.symbol || '') + '</span><div class="sub">mcap ' + fmt(c.market_cap_usd) + '</div></span><span class="end"><span class="' + chgCls(c.change_24h_pct) + '">' + pct(c.change_24h_pct) + '</span><div class="sub">24h ›</div></span></button>').join('') + '</section>';
+}
+async function runPayload(payload, opts){
+  opts = opts || {};
+  const isCoin = opts.target === 'coin';
+  const outEl = isCoin ? $('coin-out') : $('out');
+  const statusEl = isCoin ? $('coin-status') : $('status');
   $('go').disabled = true;
   $('go').textContent = 'Analyzing…';
-  $('status').textContent = 'Querying live CoinGecko (GeckoTerminal)…';
-  $('out').innerHTML = '';
+  statusEl.textContent = 'Loading live CoinGecko data for this coin…';
+  outEl.innerHTML = '';
   try{
     const res = await fetch('/api/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
     const r = await res.json();
     if(!res.ok) throw new Error(r.error || ('HTTP ' + res.status));
     currentCgId = r.coingecko_coin_id || null; watchBase = null; currentResult = r;
     saveHistory(r);
-    $('status').textContent = '';
+    statusEl.textContent = '';
+    if (isCoin) { $('view-title').textContent = r.name + ' (' + r.symbol + ')'; $('view-sub').textContent = 'Full live profile · mint ' + r.address; }
     const top = r.top_pool || {};
     const vCls = r.verdict === 'HIGH RISK' ? 'bad' : r.verdict === 'MEDIUM RISK' ? 'warn' : 'ok';
     const vWord = r.verdict === 'HIGH RISK' ? 'High risk' : r.verdict === 'MEDIUM RISK' ? 'Medium risk' : 'Lower risk';
@@ -672,7 +728,7 @@ async function runPayload(payload){
     if (r.coingecko_coin_id) links.push('<a href="https://www.coingecko.com/en/coins/' + r.coingecko_coin_id + '" target="_blank" rel="noopener">CoinGecko coin page</a>');
     links.push('<a href="https://www.geckoterminal.com/solana/tokens/' + r.address + '" target="_blank" rel="noopener">GeckoTerminal token</a>');
     links.push('<a href="https://solscan.io/token/' + r.address + '" target="_blank" rel="noopener">Solscan mint</a>');
-    $('out').innerHTML =
+    outEl.innerHTML =
       '<div class="result show">' +
       '<div class="token-head">' + (r.image ? '<img class="coin" src="' + esc(r.image) + '" alt="" style="object-fit:cover">' : '<span class="coin">' + esc((r.symbol || '?').slice(0, 2)) + '</span>') +
         '<div><div><span class="token-name">' + esc(r.name) + '</span><span class="token-sym">' + esc(r.symbol) + '</span></div>' +
@@ -699,21 +755,23 @@ async function runPayload(payload){
         '<section class="panel"><h2>Live trades</h2><div id="live-trades">' + tradesHtml(r.trades || []) + '</div>' +
         '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">Source: GeckoTerminal pool trades · refreshes every 20s while this view is open</p></section>' +
       '</div></div>' +
+      (isCoin ? poolsPanelHtml(r) + marketContextHtml(r) : '') +
       '<div class="actions">' +
-        '<button type="button" class="ghost" id="addwl">Add to watchlist</button>' +
-        '<button type="button" class="ghost" id="expmd">Download memo (.md)</button>' +
-        '<button type="button" class="ghost" id="expjson">Download JSON</button>' +
+        '<button type="button" class="ghost js-addwl">Add to watchlist</button>' +
+        '<button type="button" class="ghost js-expmd">Download memo (.md)</button>' +
+        '<button type="button" class="ghost js-expjson">Download JSON</button>' +
       '</div>' +
       (r.errors.length ? '<div class="warnings"><b>Data warnings</b><ul>' + r.errors.map(e => '<li>' + esc(e) + '</li>').join('') + '</ul></div>' : '') +
       '<footer>Generated ' + esc(r.generated_at) + ' · Sources: ' + links.join(' · ') +
       ' · Market data: CoinGecko API · Research only, not financial advice.</footer>' +
       '</div>';
-    $('addwl').addEventListener('click', () => { addToWatchlist(r); });
-    $('expmd').addEventListener('click', () => download('memo-' + r.symbol + '.md', memoMarkdown(r), 'text/markdown'));
-    $('expjson').addEventListener('click', () => download('memo-' + r.symbol + '.json', JSON.stringify(r, null, 2), 'application/json'));
-    wireCandles(r);
+    outEl.querySelector('.js-addwl').addEventListener('click', () => { addToWatchlist(r); if (isCoin) statusEl.textContent = (r.symbol || 'Token') + ' added to your watchlist.'; });
+    outEl.querySelector('.js-expmd').addEventListener('click', () => download('memo-' + r.symbol + '.md', memoMarkdown(r), 'text/markdown'));
+    outEl.querySelector('.js-expjson').addEventListener('click', () => download('memo-' + r.symbol + '.json', JSON.stringify(r, null, 2), 'application/json'));
+    wireCandles(r, outEl);
+    outEl.querySelectorAll('[data-coin]').forEach(b => b.addEventListener('click', () => { showView('coin'); runPayload({coin_id: b.dataset.coin}, {target: 'coin'}); }));
   }catch(e){
-    $('status').textContent = 'Error: ' + e.message;
+    statusEl.textContent = 'Error: ' + e.message;
   }finally{
     $('go').disabled = false;
     $('go').textContent = 'Analyze token';
@@ -845,8 +903,8 @@ function renderMarket(){
       '<td>' + fmt(c.market_cap_usd) + '</td><td>' + sparkMini(c.sparkline) + '</td></tr>').join('') + '</tbody></table>'
     : '<p class="empty">No coins match your filter on this page.</p>';
   $('market-body').querySelectorAll('.mrow').forEach(tr => tr.addEventListener('click', () => {
-    showView('diligence');
-    runPayload({coin_id: tr.dataset.coin});
+    showView('coin');
+    runPayload({coin_id: tr.dataset.coin}, {target: 'coin'});
   }));
 }
 async function loadMarket(page){
@@ -997,6 +1055,13 @@ $('dash-view-trending').addEventListener('click', () => showView('trending'));
 $('dash-view-scout').addEventListener('click', () => showView('scout'));
 document.getElementById('side-q').addEventListener('keydown', ev => { if (ev.key === 'Enter') { const q = ev.target.value.trim(); if (!q) return; $('addr').value = q; showView('diligence'); runQuery(q); } });
 document.addEventListener('keydown', ev => { if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); const el = document.getElementById('side-q'); if (el) { el.focus(); el.select(); } } });
+$('coin-back').addEventListener('click', () => showView('market'));
+$('menu-btn').addEventListener('click', () => {
+  const sb = document.querySelector('aside.sidebar');
+  const open = sb.classList.toggle('nav-open');
+  $('menu-btn').setAttribute('aria-expanded', open ? 'true' : 'false');
+  $('menu-btn').textContent = open ? '✕ Close' : '☰ Menu';
+});
 initDashboard();
 </script>
 </body></html>"""

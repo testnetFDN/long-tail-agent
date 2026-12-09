@@ -390,8 +390,22 @@ def analyze(address):
         except (TypeError, ValueError):
             return None
 
-    name = attrs.get("name", "?")
-    symbol = attrs.get("symbol", "?")
+    pools_list = []
+    _base_pools = [p for p in pools_sorted
+                   if ((((p.get("relationships") or {}).get("base_token") or {}).get("data") or {}).get("id", "")).endswith(address)]
+    for _p in (_base_pools or pools_sorted)[:5]:
+        _a = _p.get("attributes", {}) or {}
+        pools_list.append({
+            "name": _a.get("name"), "dex": _a.get("dex_id"),
+            "reserve_usd": num(_a.get("reserve_in_usd")),
+            "volume_24h_usd": num((_a.get("volume_usd") or {}).get("h24")),
+            "price_change_24h_pct": num((_a.get("price_change_percentage") or {}).get("h24")),
+            "base_symbol": _a.get("base_token_symbol"), "quote_symbol": _a.get("quote_token_symbol"),
+            "pool_address": (_p.get("id") or "").split("_", 1)[1] if "_" in (_p.get("id") or "") else _p.get("id"),
+        })
+
+    name = attrs.get("name") or coin_details.get("name") or "?"
+    symbol = attrs.get("symbol") or str(coin_details.get("symbol") or "?").upper()
     return {
         "address": address,
         "name": name,
@@ -405,6 +419,7 @@ def analyze(address):
             "name": top.get("name"), "dex": top.get("dex_id"),
             "reserve_usd": num(reserve_top), "price_usd": num(top.get("price_usd")),
         } if pools_sorted else None,
+        "pools": pools_list,
         "decimals": info.get("decimals"),
         "supply": info.get("supply"),
         "mint_authority": mint_auth,
