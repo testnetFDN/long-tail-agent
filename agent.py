@@ -279,19 +279,51 @@ def analyze(address):
             closes = [r[4] for r in hourly_rows]
         except Exception as e:
             errors.append(f"GeckoTerminal OHLCV failed: {e}")
+    if not hourly_rows and cg_id:
+        # Fallback: this token is always the quote side of its pools (e.g.
+        # USDC vs SOL), so no pool prices it as base. Build hourly candles
+        # from CoinGecko market_chart prices instead.
         try:
-            trades = fetch_pool_trades(chart_pool_addr, address)
+            qs = urllib.parse.urlencode({"vs_currency": "usd", "days": 7})
+            mc = http_json(f"{CG_BASE}/coins/{cg_id}/market_chart?{qs}", headers=cg_headers())
+            vols = {int(ts // 3600000): float(v) for ts, v in (mc.get("total_volumes") or [])}
+            buckets = {}
+            for ts_ms, pr in (mc.get("prices") or []):
+                buckets.setdefault(int(ts_ms // 3600000), []).append(float(pr))
+            prev = None
+            for k in sorted(buckets):
+                vals = buckets[k]
+                close = vals[-1]
+                open_ = prev if prev is not None else vals[0]
+                hourly_rows.append([k * 3600, open_, max(open_, close), min(open_, close), close, vols.get(k, 0.0)])
+                prev = close
+            closes = [r[4] for r in hourly_rows]
+            if hourly_rows and not chart_pool_name:
+                chart_pool_name = "CoinGecko market_chart"
+        except Exception as e:
+            errors.append(f"CoinGecko market_chart fallback failed: {e}")
+    # Trades tape: base pool if found, else deepest pool holding this mint as quote.
+    trades_pool = chart_pool_addr
+    if not trades_pool:
+        for p in pools_sorted:
+            qt = (((p.get("relationships") or {}).get("quote_token") or {}).get("data") or {}).get("id", "")
+            if qt.endswith(address):
+                trades_pool = p["id"].split("_", 1)[1] if "_" in p.get("id", "") else p.get("id")
+                break
+    if trades_pool:
+        try:
+            trades = fetch_pool_trades(trades_pool, address)
         except Exception as e:
             errors.append(f"GeckoTerminal trades unavailable: {e}")
-        for label, n in (("1h", 1), ("6h", 6), ("12h", 12), ("24h", 24)):
-            if len(hourly_rows) > n:
-                try:
-                    windows[label] = {
-                        "pct": round((hourly_rows[-1][4] / hourly_rows[-1 - n][4] - 1) * 100, 2),
-                        "volume_usd": round(sum(r[5] for r in hourly_rows[-n:]), 2),
-                    }
-                except Exception:
-                    pass
+    for label, n in (("1h", 1), ("6h", 6), ("12h", 12), ("24h", 24)):
+        if len(hourly_rows) > n:
+            try:
+                windows[label] = {
+                    "pct": round((hourly_rows[-1][4] / hourly_rows[-1 - n][4] - 1) * 100, 2),
+                    "volume_usd": round(sum(r[5] for r in hourly_rows[-n:]), 2),
+                }
+            except Exception:
+                pass
     coin_details = {}
     if cg_id:
         try:

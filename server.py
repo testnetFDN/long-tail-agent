@@ -513,7 +513,7 @@ function chartPanelHtml(r){
   return '<section class="panel chart"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px"><h2 style="margin:0">Candlestick chart</h2><div style="display:flex;gap:6px;flex-wrap:wrap">'+tfs+'</div></div>' +
     '<div id="candle-box" style="margin-top:12px">' + candleSvg(rows) + '</div>' +
     '<div id="candle-detail" style="color:var(--muted);font-size:13px;margin-top:8px">Click a candle for OHLCV detail.</div>' + wins +
-    '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">Source: GeckoTerminal pool OHLCV' + (r.chart_pool ? ' · ' + esc(r.chart_pool) : ' · pool unavailable this run (rate limit) — re-run Analyze') + '</p></section>';
+    '<p style="color:var(--muted);font-size:13px;margin:8px 0 0">' + ((r.chart_pool && r.chart_pool.indexOf('CoinGecko') === 0) ? 'Source: ' + esc(r.chart_pool) + ' (hourly candles; token is quote-side in its pools)' : 'Source: GeckoTerminal pool OHLCV' + (r.chart_pool ? ' · ' + esc(r.chart_pool) : ' · pool unavailable this run (rate limit) — re-run Analyze')) + '</p></section>';
 }
 function tradesHtml(trades){
   if (!trades || !trades.length) return '<p class="empty">No trades available right now (pool rate limit) — retrying automatically.</p>';
@@ -1209,7 +1209,8 @@ class Handler(BaseHTTPRequestHandler):
                 result = dict(hit[1])
             else:
                 result = analyze(address)
-                _cache[address] = (now, result)
+                if not result.get("errors"):
+                    _cache[address] = (now, result)
             if resolved:
                 result = dict(result)
                 result["resolved"] = resolved
