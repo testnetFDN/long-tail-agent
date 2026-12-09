@@ -2,8 +2,8 @@
 
 An AI-ready diligence agent that answers one question for any Solana token:
 **"What am I looking at, and what could hurt me?"** — with every figure pulled
-live from CoinGecko (GeckoTerminal onchain data + CoinGecko public API) and
-Solana RPC, and written up as a sourced memo.
+live from CoinGecko (GeckoTerminal onchain data + CoinGecko public API),
+and written up as a sourced memo.
 
 ## How CoinGecko API is used
 
@@ -16,6 +16,13 @@ Solana RPC, and written up as a sourced memo.
   USD reserve = the liquidity figure in the memo.
 - **CoinGecko `simple/price`** (`GET /api/v3/simple/price?ids={coingecko_coin_id}`)
   — USD price, 24h change, market cap, cross-checked against GeckoTerminal.
+- **GeckoTerminal token info** (`GET .../tokens/{mint}/info`) — mint/freeze
+  authority flags, holder distribution (top-10 %), GT score, honeypot flag.
+- **GeckoTerminal pool OHLCV + trades** (`GET .../pools/{pool}/ohlcv`,
+  `.../pools/{pool}/trades`) — clickable candlestick chart (6m/1h/6h/12h/24h),
+  1h/6h/12h/24h window stats, live trade tape.
+- **CoinGecko `/global`, `coins/markets`, `market_chart`** — dashboard global
+  market strip, Solana-ecosystem market explorer, 7d charts.
 - Optional: set `COINGECKO_API_KEY` (Demo) and the agent sends
   `x-cg-demo-api-key`; with a Pro key it can be pointed at
   `https://pro-api.coingecko.com/api/v3` (see `.env.example`).
@@ -26,9 +33,9 @@ Solana RPC, and written up as a sourced memo.
 
 - The subject of the analysis is a **Solana mint address** (default demo:
   Wrapped SOL `So11111111111111111111111111111111111111112`).
-- **Solana RPC `getAccountInfo` (jsonParsed)** reads the mint account directly:
-  mint authority, freeze authority, decimals, supply. Retained authorities are
-  the strongest risk flags in the verdict.
+- Mint/freeze authority flags come from CoinGecko-side GeckoTerminal token
+  info — no raw Solana RPC calls. Retained authorities are the strongest
+  risk flags in the verdict.
 - GeckoTerminal's Solana network data (pools, DEX liquidity) is onchain Solana
   market data.
 
@@ -74,7 +81,7 @@ Data: CoinGecko API (attributed in every memo). Research tool — not financial 
 
 ## Attribution
 
-Market data: **CoinGecko API** (GeckoTerminal onchain endpoints + CoinGecko `simple/price`), attributed on every memo and in-app result, per the CoinGecko attribution guide. Solana mint data: Solana RPC `getAccountInfo`.
+Market data: **CoinGecko API** (GeckoTerminal onchain endpoints + CoinGecko `simple/price`, `/global`, `coins/markets`), attributed on every memo and in-app result, per the CoinGecko attribution guide.
 
 ## Built during the hackathon
 
