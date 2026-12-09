@@ -1,0 +1,82 @@
+# Long Tail — Solana Token Due-Diligence Agent
+
+An AI-ready diligence agent that answers one question for any Solana token:
+**"What am I looking at, and what could hurt me?"** — with every figure pulled
+live from CoinGecko (GeckoTerminal onchain data + CoinGecko public API) and
+Solana RPC, and written up as a sourced memo.
+
+## How CoinGecko API is used
+
+- **GeckoTerminal token endpoint** (`GET /api/v2/networks/solana/tokens/{mint}`) —
+  name, symbol, decimals, price, FDV, market cap, 24h volume, `coingecko_coin_id`.
+  Keyless path of the CoinGecko onchain API (the `/onchain/...` route on
+  `api.coingecko.com` requires a key; `api.geckoterminal.com` serves the same
+  data keyless).
+- **GeckoTerminal pools endpoint** (`GET .../tokens/{mint}/pools`) — top pool by
+  USD reserve = the liquidity figure in the memo.
+- **CoinGecko `simple/price`** (`GET /api/v3/simple/price?ids={coingecko_coin_id}`)
+  — USD price, 24h change, market cap, cross-checked against GeckoTerminal.
+- Optional: set `COINGECKO_API_KEY` (Demo) and the agent sends
+  `x-cg-demo-api-key`; with a Pro key it can be pointed at
+  `https://pro-api.coingecko.com/api/v3` (see `.env.example`).
+- No figure is ever stated from memory: if a call fails, the memo lists it
+  under DATA WARNINGS instead of inventing a number.
+
+## How Solana is used
+
+- The subject of the analysis is a **Solana mint address** (default demo:
+  Wrapped SOL `So11111111111111111111111111111111111111112`).
+- **Solana RPC `getAccountInfo` (jsonParsed)** reads the mint account directly:
+  mint authority, freeze authority, decimals, supply. Retained authorities are
+  the strongest risk flags in the verdict.
+- GeckoTerminal's Solana network data (pools, DEX liquidity) is onchain Solana
+  market data.
+
+## Run
+
+Web app (recommended):
+
+```bash
+cp .env.example .env   # optional: COINGECKO_API_KEY for higher limits
+python3 server.py --port 8787
+# open http://127.0.0.1:8787/ — paste any Solana mint and press "Analyze token"
+```
+
+CLI (same engine, writes `memo.md` + `memo.html`):
+
+```bash
+python3 agent.py So11111111111111111111111111111111111111112
+# or any Solana token mint:
+python3 agent.py <MINT_ADDRESS>
+```
+
+Output: terminal report + `memo.md` + `memo.html` (same verdict, every figure
+sourced). Python 3 standard library only — nothing to install.
+
+## Risk verdict logic
+
+- **HIGH** — mint authority and/or freeze authority still retained (supply can
+  be minted / balances frozen after you buy).
+- **MEDIUM** — top-pool liquidity < $50K, or |24h move| ≥ 20%.
+- **LOW** — none of the above triggered in the live data.
+
+Data: CoinGecko API (attributed in every memo). Research tool — not financial advice.
+
+## Screenshots
+
+![Wrapped SOL — Lower risk verdict](screenshots/01-wrapped-sol.jpg)
+
+![USD Coin — High risk verdict, mint/freeze authorities retained](screenshots/02-usdc-high-risk.jpg)
+
+## Demo video
+
+`demo.mp4` in this repo (32-second trailer cut; a public YouTube/Loom/X link will be added to this README when uploaded for submission).
+
+## Attribution
+
+Market data: **CoinGecko API** (GeckoTerminal onchain endpoints + CoinGecko `simple/price`), attributed on every memo and in-app result, per the CoinGecko attribution guide. Solana mint data: Solana RPC `getAccountInfo`.
+
+## Built during the hackathon
+
+Built from scratch during the Long Tail hackathon (December 2026) for the CoinGecko “AI Agents with CoinGecko Data” track. No API keys are committed — the key is read from `COINGECKO_API_KEY` in `.env` (see `.env.example`).
+
