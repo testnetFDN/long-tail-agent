@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .env
+
+# Cloudflare worker build (deployed separately via wrangler)
+worker/
+video-script.md
