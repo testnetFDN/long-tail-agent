@@ -1,5 +1,7 @@
 # Long Tail — Solana Token Due-Diligence Agent
 
+**Live demo:** https://long-tail-agent.testnetfdn.workers.dev (Cloudflare Worker port in `worker/` — same UI and API as the Python server below)
+
 An AI-ready diligence agent that answers one question for any Solana token:
 **"What am I looking at, and what could hurt me?"** — with every figure pulled
 live from CoinGecko (GeckoTerminal onchain data + CoinGecko public API),
@@ -60,12 +62,33 @@ python3 agent.py <MINT_ADDRESS>
 Output: terminal report + `memo.md` + `memo.html` (same verdict, every figure
 sourced). Python 3 standard library only — nothing to install.
 
+## Cloudflare Worker deployment
+
+`worker/index.js` is a JavaScript port of `server.py` + `agent.py` (identical
+`/api/*` JSON shapes and the same frontend), so the app stays online without
+a local server:
+
+```bash
+cd worker
+npx wrangler login   # unset CLOUDFLARE_API_TOKEN/CF_ACCOUNT_ID first if set
+npx wrangler deploy  # serves https://long-tail-agent.<account>.workers.dev
+# optional secret for higher CoinGecko limits:
+npx wrangler secret put COINGECKO_API_KEY
+```
+
+Note: when re-embedding an updated `PAGE` from `server.py` into
+`worker/index.js`, keep the JSON-escaped page string in sync with the
+Python server.
+
 ## Risk verdict logic
+
+Flags are computed from live data only (verdict = worst flag level):
 
 - **HIGH** — mint authority and/or freeze authority still retained (supply can
   be minted / balances frozen after you buy).
-- **MEDIUM** — top-pool liquidity < $50K, or |24h move| ≥ 20%.
-- **LOW** — none of the above triggered in the live data.
+- **MEDIUM** — top-pool liquidity < $50K, |24h move| ≥ 20%, or top-10 holders
+  control ≥ 30% of supply.
+- **LOW** — none of the above (a very-low-volume note may still appear).
 
 Data: CoinGecko API (attributed in every memo). Research tool — not financial advice.
 

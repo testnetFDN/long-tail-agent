@@ -1,0 +1,6 @@
+name = "long-tail-agent"
+main = "index.js"
+compatibility_date = "2025-01-15"
+workers_dev = true
+
+[vars]
